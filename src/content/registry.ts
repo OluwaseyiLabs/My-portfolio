@@ -285,7 +285,7 @@ export const CONTENT_GROUPS: ContentGroup[] = [
       f('project.tools', 'Label: tools', 'Tools'),
       f('project.toolsMore', 'Text after tool names', 'and more...'),
       f('project.visitSite', 'Button: web project', 'Visit live website'),
-      f('project.visitDemo', 'Button: AI project', 'View live demo'),
+      f('project.visitDemo', 'Button: AI project', 'View live site'),
       f('project.allProjects', 'Bottom link', 'All projects'),
       f('project.notFoundTitle', 'Not found: title', 'Project not found'),
       f('project.notFoundText', 'Not found: message', 'It may have been unpublished or the link may be wrong.'),
