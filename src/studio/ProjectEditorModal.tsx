@@ -87,6 +87,7 @@ export default function ProjectEditorModal({
   const [reelTouched, setReelTouched] = useState(false)
   const [reelBg, setReelBg] = useState(initialProject?.showreel?.background || 'paper')
 
+
   // Load existing case-study sections when editing
   useEffect(() => {
     const id = initialProject?.id
@@ -416,13 +417,13 @@ export default function ProjectEditorModal({
       videoSupported: Boolean(initialProject && 'video_url' in initialProject),
     }
 
-    /** Turn the picked images into saved URLs (new uploads get theirs from the section save) */
-    const resolveReel = (urlById: Map<string, string>) => {
+    /** Save the card preview: picked images become URLs (new uploads get theirs from the section save). */
+    const commitReel = async (projectId: string, urlById: Map<string, string>) => {
       const ids = reelIds ?? reelPool.filter((p) => p.ready).map((p) => p.id)
       const urls = ids
         .map((id) => urlById.get(id) ?? reelPool.find((p) => p.id === id)?.url ?? '')
         .filter((u) => u && !u.startsWith('blob:'))
-      return { enabled: reelEnabled, urls, background: reelBg }
+      await saveShowreel(projectId, { enabled: reelEnabled, urls, background: reelBg })
     }
 
     let uploadedVideoPath = ''
@@ -456,7 +457,7 @@ export default function ProjectEditorModal({
         if (sections.length > 0 || hadSections.current) {
           urlById = await saveProjectSections(initialProject.id, sections, previousSectionPaths.current)
         }
-        if (reelTouched) await saveShowreel(initialProject.id, resolveReel(urlById))
+        if (reelTouched) await commitReel(initialProject.id, urlById)
         const oldVideoPath = initialProject.video_storage_path
         if (oldVideoPath && oldVideoPath !== finalVideoPath) await deleteStorageFile(oldVideoPath)
       } else {
@@ -465,7 +466,7 @@ export default function ProjectEditorModal({
         if (sections.length > 0) {
           urlById = await saveProjectSections(created.id, sections, [])
         }
-        if (reelTouched) await saveShowreel(created.id, resolveReel(urlById))
+        if (reelTouched) await commitReel(created.id, urlById)
       }
 
       onSaved()
@@ -798,6 +799,7 @@ export default function ProjectEditorModal({
                 setReelBg(id)
                 setReelTouched(true)
               }}
+              onError={(m) => setSubmitError(m)}
               onChange={(en, ids) => {
                 setReelEnabled(en)
                 setReelIds(ids)

@@ -15,6 +15,16 @@ export function reelUrlsFor(p: Pick<PortfolioProject, 'showreel' | 'images' | 's
   return [...new Set(all)].slice(0, AUTO_MAX)
 }
 
+/** The owner's background library (kept in portfolio_site_content under REEL_LIBRARY_KEY). */
+export interface ReelLibrary {
+  /** preset ids the owner removed from the picker */
+  hidden: string[]
+  /** pictures the owner uploaded (already cropped to the card ratio) */
+  custom: { id: string; url: string; path: string }[]
+}
+export const REEL_LIBRARY_KEY = 'studio.reel_backgrounds'
+export const EMPTY_REEL_LIBRARY: ReelLibrary = { hidden: [], custom: [] }
+
 export interface ReelBackground {
   id: string
   name: string
@@ -44,6 +54,12 @@ export const REEL_BACKGROUNDS: ReelBackground[] = [
   { id: 'clay', name: 'Clay', css: 'linear-gradient(135deg, #ecd3ca, #c4917f)' },
 ]
 
-export function reelBackgroundCss(id?: string | null): string | undefined {
-  return REEL_BACKGROUNDS.find((b) => b.id === id)?.css
+/** True when the backdrop is an uploaded picture (a web address or a just-picked file) rather than a preset id. */
+export const isCustomBackground = (v?: string | null): boolean => !!v && /^(https?:\/\/|blob:)/i.test(v)
+
+/** CSS for a backdrop: a preset id, or an uploaded picture stretched to cover the card. */
+export function reelBackgroundCss(value?: string | null): string | undefined {
+  // a plain colour sits under the picture so the card never goes black if the file is gone
+  if (value && isCustomBackground(value)) return `url("${value.replace(/"/g, '%22')}") center / cover no-repeat, #e6e6e6`
+  return REEL_BACKGROUNDS.find((b) => b.id === value)?.css
 }

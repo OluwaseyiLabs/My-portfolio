@@ -17,7 +17,7 @@ export interface ProjectImage {
 export interface Showreel {
   enabled: boolean
   urls: string[]
-  /** id of a backdrop from REEL_BACKGROUNDS */
+  /** id of a backdrop from REEL_BACKGROUNDS, or the web address of an uploaded backdrop picture */
   background?: string
 }
 

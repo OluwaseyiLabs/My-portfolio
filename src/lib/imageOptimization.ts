@@ -134,3 +134,41 @@ export function generateSlug(title: string): string {
     .replace(/^-+|-+$/g, '')
 }
 
+
+/**
+ * Crops an image (centre, "cover") to an exact width:height ratio and returns it as WebP,
+ * so a downloaded background fills the 16:10 preview card perfectly whatever its own shape.
+ */
+export async function fitImageToRatio(file: File, ratio = 1.6, outWidth = 1600): Promise<File> {
+  const url = URL.createObjectURL(file)
+  try {
+    const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+      const im = new Image()
+      im.onload = () => resolve(im)
+      im.onerror = () => reject(new Error('That image could not be read.'))
+      im.src = url
+    })
+    const sw = img.naturalWidth
+    const sh = img.naturalHeight
+    if (!sw || !sh) throw new Error('That image could not be read.')
+    // largest centred crop with the wanted ratio
+    let cw = sw
+    let ch = sw / ratio
+    if (ch > sh) {
+      ch = sh
+      cw = sh * ratio
+    }
+    const canvas = document.createElement('canvas')
+    canvas.width = outWidth
+    canvas.height = Math.round(outWidth / ratio)
+    const ctx = canvas.getContext('2d')
+    if (!ctx) throw new Error('Your browser could not process the image.')
+    ctx.imageSmoothingQuality = 'high'
+    ctx.drawImage(img, (sw - cw) / 2, (sh - ch) / 2, cw, ch, 0, 0, canvas.width, canvas.height)
+    const blob = await new Promise<Blob | null>((r) => canvas.toBlob(r, 'image/webp', 0.88))
+    if (!blob) throw new Error('Your browser could not process the image.')
+    return new File([blob], 'preview-background.webp', { type: 'image/webp' })
+  } finally {
+    URL.revokeObjectURL(url)
+  }
+}

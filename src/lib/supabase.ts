@@ -1,4 +1,5 @@
 import { createClient } from '@supabase/supabase-js'
+import { REEL_LIBRARY_KEY, type ReelLibrary } from './showreel'
 import type { PortfolioProject, PortfolioSkill, SkillFormData, ProjectSection, DraftSection, SectionImage, ProjectCategory, ProjectStatus, Showreel, ProjectFormData, PendingImage } from '../types/portfolio'
 import { compressImageFile } from './imageOptimization'
 import { sanitizeText, LIMITS } from './sanitize'
@@ -941,6 +942,27 @@ export async function saveShowreel(projectId: string, showreel: Showreel | null)
       `The preview animation could not be saved: ${error.message}. Have you run supabase/migrations/011_project_showreel.sql?`,
     )
   }
+}
+
+// ── Preview background library ───────────────────────────────────────────────
+
+export async function fetchReelLibrary(): Promise<ReelLibrary> {
+  const all = await fetchSiteContent()
+  try {
+    const raw = JSON.parse(all[REEL_LIBRARY_KEY] || '{}')
+    return {
+      hidden: Array.isArray(raw.hidden) ? raw.hidden.filter((x: unknown) => typeof x === 'string') : [],
+      custom: Array.isArray(raw.custom)
+        ? raw.custom.filter((c: any) => c && typeof c.url === 'string' && typeof c.id === 'string')
+        : [],
+    }
+  } catch {
+    return { hidden: [], custom: [] }
+  }
+}
+
+export async function saveReelLibrary(lib: ReelLibrary): Promise<void> {
+  await saveSiteContent({ [REEL_LIBRARY_KEY]: JSON.stringify(lib) })
 }
 
 // ── Editable site text ────────────────────────────────────────────────────────
