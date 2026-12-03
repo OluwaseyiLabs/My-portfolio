@@ -328,3 +328,27 @@
     font-size: 16px;
   }
 }
+
+/* ── Project card showreel (screens floating on a backdrop, like a camera drifting over them) ── */
+.reel-slide { position: absolute; inset: 0; will-change: transform; }
+.reel-in-r  { animation: reel-in-r 0.6s cubic-bezier(0.22, 1, 0.36, 1) both; }
+.reel-in-b  { animation: reel-in-b 0.6s cubic-bezier(0.22, 1, 0.36, 1) both; }
+.reel-in-l  { animation: reel-in-l 0.6s cubic-bezier(0.22, 1, 0.36, 1) both; }
+.reel-out-l { animation: reel-out-l 0.6s cubic-bezier(0.22, 1, 0.36, 1) both; }
+.reel-out-t { animation: reel-out-t 0.6s cubic-bezier(0.22, 1, 0.36, 1) both; }
+.reel-out-r { animation: reel-out-r 0.6s cubic-bezier(0.22, 1, 0.36, 1) both; }
+.reel-pan-down { animation: reel-pan-down 1.9s ease-in-out both; }
+.reel-pan-up   { animation: reel-pan-up 1.9s ease-in-out both; }
+.reel-zoom     { animation: reel-zoom 1.4s ease-out both; }
+@keyframes reel-in-r  { from { transform: translateX(100%); }  to { transform: none; } }
+@keyframes reel-in-b  { from { transform: translateY(100%); }  to { transform: none; } }
+@keyframes reel-in-l  { from { transform: translateX(-100%); } to { transform: none; } }
+@keyframes reel-out-l { from { transform: none; } to { transform: translateX(-100%); } }
+@keyframes reel-out-t { from { transform: none; } to { transform: translateY(-100%); } }
+@keyframes reel-out-r { from { transform: none; } to { transform: translateX(100%); } }
+@keyframes reel-pan-down { from { object-position: 50% 0%; }   to { object-position: 50% 100%; } }
+@keyframes reel-pan-up   { from { object-position: 50% 100%; } to { object-position: 50% 0%; } }
+@keyframes reel-zoom     { from { transform: scale(1.05); }    to { transform: scale(1); } }
+@media (prefers-reduced-motion: reduce) {
+  .reel-slide, .reel-pan-down, .reel-pan-up, .reel-zoom { animation: none !important; }
+}

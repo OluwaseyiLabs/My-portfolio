@@ -1,5 +1,5 @@
 import { createClient } from '@supabase/supabase-js'
-import type { PortfolioProject, PortfolioSkill, SkillFormData, ProjectSection, DraftSection, SectionImage, ProjectCategory, ProjectStatus, ProjectFormData, PendingImage } from '../types/portfolio'
+import type { PortfolioProject, PortfolioSkill, SkillFormData, ProjectSection, DraftSection, SectionImage, ProjectCategory, ProjectStatus, Showreel, ProjectFormData, PendingImage } from '../types/portfolio'
 import { compressImageFile } from './imageOptimization'
 import { sanitizeText, LIMITS } from './sanitize'
 import { env, configIsValid } from './env'
@@ -49,10 +49,26 @@ export async function fetchPublishedProjects(category?: ProjectCategory): Promis
       return []
     }
 
+    // Case-study images too, so a card's preview can use every picture of the project
+    const extra = new Map<string, string[]>()
+    const ids = (data || []).map((p: any) => p.id)
+    if (ids.length > 0) {
+      const { data: secs } = await supabase
+        .from('portfolio_project_sections')
+        .select('project_id, sort_order, images')
+        .in('project_id', ids)
+        .order('sort_order', { ascending: true })
+      for (const row of (secs as any[]) || []) {
+        const urls = (Array.isArray(row.images) ? row.images : []).map((im: any) => im?.url).filter(Boolean)
+        extra.set(row.project_id, [...(extra.get(row.project_id) || []), ...urls])
+      }
+    }
+
     // Sort images by sort_order
     return (data || []).map((project) => ({
       ...project,
       images: (project.images || []).sort((a: any, b: any) => a.sort_order - b.sort_order),
+      section_image_urls: extra.get(project.id) || [],
     }))
   } catch (err) {
     console.error('Network error fetching projects:', err)
@@ -855,8 +871,10 @@ export async function saveProjectSections(
   projectId: string,
   drafts: DraftSection[],
   previousImagePaths: string[],
-): Promise<void> {
+): Promise<Map<string, string>> {
   const uploaded: string[] = []
+  /** draft image id -> final public URL (needed to resolve showreel picks of new uploads) */
+  const urlById = new Map<string, string>()
   try {
     const rows = []
     for (let i = 0; i < drafts.length; i++) {
@@ -871,7 +889,13 @@ export async function saveProjectSections(
           path = res.storagePath
           uploaded.push(path)
         }
-        images.push({ url, storage_path: path, alt: img.alt.trim() || d.heading.trim() || '' })
+        images.push({
+          url,
+          storage_path: path,
+          alt: img.alt.trim() || d.heading.trim() || '',
+          ...(img.device && img.device !== 'full' ? { device: img.device } : {}),
+        })
+        urlById.set(img.id, url)
       }
       rows.push({
         id: d.id,
@@ -899,11 +923,22 @@ export async function saveProjectSections(
     for (const p of previousImagePaths) {
       if (p && !kept.has(p)) await deleteStorageFile(p)
     }
+    return urlById
   } catch (err: any) {
     for (const p of uploaded) await deleteStorageFile(p)
     throw new Error(
       `Case study sections could not be saved: ${err?.message || err}. ` +
         'Have you run supabase/migrations/002_project_case_studies.sql?',
+    )
+  }
+}
+
+/** Save the card showreel (needs migration 011). */
+export async function saveShowreel(projectId: string, showreel: Showreel | null): Promise<void> {
+  const { error } = await supabase.from('portfolio_projects').update({ showreel }).eq('id', projectId)
+  if (error) {
+    throw new Error(
+      `The preview animation could not be saved: ${error.message}. Have you run supabase/migrations/011_project_showreel.sql?`,
     )
   }
 }

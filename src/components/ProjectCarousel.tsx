@@ -2,6 +2,8 @@ import { useState, useEffect, useCallback, useMemo, useRef } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import type { PortfolioProject } from '../types/portfolio'
 import AutoVideo from './AutoVideo'
+import ShowReel from './ShowReel'
+import { reelUrlsFor } from '../lib/showreel'
 import { useContent } from '../context/ContentContext'
 
 // ── Placeholder image ─────────────────────────────────────────────────────────
@@ -74,6 +76,9 @@ interface ProjectSlide {
   coverAlt: string
   /** set when the owner chose a video as the cover */
   coverVideoUrl?: string
+  /** images for the animated preview (2 or more), when no video cover is set */
+  reelUrls: string[]
+  reelBackground?: string
 }
 
 interface ProjectCarouselProps {
@@ -106,6 +111,8 @@ export default function ProjectCarousel({ projects, loading, label }: ProjectCar
           coverUrl: cover?.public_url ?? '',
           coverAlt: cover?.alt_text || p.title,
           coverVideoUrl: p.video_is_cover && p.video_url ? p.video_url : undefined,
+          reelUrls: reelUrlsFor(p),
+          reelBackground: p.showreel?.background,
         }
       }),
     [projects],
@@ -263,7 +270,11 @@ export default function ProjectCarousel({ projects, loading, label }: ProjectCar
                 }}
                 aria-label={isCurrent ? `View project: ${slide.title}` : `Go to ${slide.title}`}
                 className={`block w-full overflow-hidden border transition-colors duration-300 focus:outline-none focus-visible:ring-2 focus-visible:ring-fg ${
-                  isCurrent ? 'border-fg cursor-pointer' : 'border-line'
+                  slide.reelUrls.length >= 2 && !slide.coverVideoUrl
+                    ? 'border-transparent ' + (isCurrent ? 'cursor-pointer' : '')
+                    : isCurrent
+                      ? 'border-fg cursor-pointer'
+                      : 'border-line'
                 }`}
                 style={{ aspectRatio: '16/10' }}
               >
@@ -274,6 +285,13 @@ export default function ProjectCarousel({ projects, loading, label }: ProjectCar
                     active={isCurrent}
                     label={`${slide.title} preview video`}
                     className="w-full h-full object-cover select-none pointer-events-none"
+                  />
+                ) : slide.reelUrls.length >= 2 ? (
+                  <ShowReel
+                    urls={slide.reelUrls}
+                    alt={slide.coverAlt}
+                    background={slide.reelBackground}
+                    className="w-full h-full select-none pointer-events-none"
                   />
                 ) : slide.coverUrl ? (
                   <img

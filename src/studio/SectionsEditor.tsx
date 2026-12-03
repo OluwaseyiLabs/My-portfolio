@@ -1,4 +1,4 @@
-import type { DraftSection, DraftSectionImage } from '../types/portfolio'
+import type { DraftSection, DraftSectionImage, ImageDevice } from '../types/portfolio'
 import { validateImageFile, createPreviewUrl } from '../lib/imageOptimization'
 
 interface Props {
@@ -29,7 +29,7 @@ export default function SectionsEditor({ sections, onChange, onError }: Props) {
     onChange(next)
   }
 
-  const addImages = (index: number, files: FileList | null) => {
+  const addImages = (index: number, files: FileList | null, device: ImageDevice = 'full') => {
     if (!files || files.length === 0) return
     const added: DraftSectionImage[] = []
     for (const file of Array.from(files)) {
@@ -38,13 +38,16 @@ export default function SectionsEditor({ sections, onChange, onError }: Props) {
         onError(check.error || `Unsupported file: ${file.name}`)
         continue
       }
-      added.push({ id: crypto.randomUUID(), previewUrl: createPreviewUrl(file), file, alt: '' })
+      added.push({ id: crypto.randomUUID(), previewUrl: createPreviewUrl(file), file, alt: '', device })
     }
     if (added.length) update(index, { images: [...sections[index].images, ...added] })
   }
 
   const updateImageAlt = (si: number, ii: number, alt: string) =>
     update(si, { images: sections[si].images.map((im, i) => (i === ii ? { ...im, alt } : im)) })
+
+  const updateImageDevice = (si: number, ii: number, device: ImageDevice) =>
+    update(si, { images: sections[si].images.map((im, i) => (i === ii ? { ...im, device } : im)) })
 
   const removeImage = (si: number, ii: number) =>
     update(si, { images: sections[si].images.filter((_, i) => i !== ii) })
@@ -102,19 +105,32 @@ export default function SectionsEditor({ sections, onChange, onError }: Props) {
             <div>
               <div className="flex items-center justify-between mb-1.5">
                 <span className="text-[11px] font-bold uppercase tracking-wider text-fg">Images (optional)</span>
-                <label className="cursor-pointer px-2.5 py-1 border border-fg text-[11px] font-bold hover:bg-fg hover:text-bg transition-colors">
-                  + Add images
-                  <input type="file" multiple className="sr-only"
-                    accept="image/png,image/jpeg,image/webp,image/avif,image/svg+xml"
-                    onChange={(e) => { addImages(si, e.target.files); e.target.value = '' }} />
-                </label>
+                <div className="flex flex-wrap gap-1.5">
+                  {([['desktop', '+ Desktop'], ['mobile', '+ Mobile'], ['full', '+ Full width']] as const).map(([dev, label]) => (
+                    <label key={dev} className="cursor-pointer px-2.5 py-1 border border-fg text-[11px] font-bold hover:bg-fg hover:text-bg transition-colors">
+                      {label}
+                      <input type="file" multiple className="sr-only"
+                        accept="image/png,image/jpeg,image/webp,image/avif,image/svg+xml"
+                        onChange={(e) => { addImages(si, e.target.files, dev); e.target.value = '' }} />
+                    </label>
+                  ))}
+                </div>
               </div>
+              <p className="text-[11px] text-muted mb-2">
+                Desktop and mobile images are paired and shown side by side (mobile left, desktop right).
+              </p>
               {section.images.length > 0 && (
                 <div className="space-y-2">
                   {section.images.map((img, ii) => (
                     <div key={img.id} className="flex items-center gap-3 p-2 border border-line bg-bg">
                       <img src={img.previewUrl} alt="" className="w-20 h-14 object-cover border border-line flex-shrink-0" />
-                      <input className="flex-1 border border-line focus:border-fg px-2.5 py-1 text-xs outline-none"
+                      <select value={img.device || 'full'} onChange={(e) => updateImageDevice(si, ii, e.target.value as ImageDevice)}
+                        aria-label="Image type" className="border border-line focus:border-fg px-1.5 py-1 text-xs bg-bg outline-none">
+                        <option value="desktop">Desktop</option>
+                        <option value="mobile">Mobile</option>
+                        <option value="full">Full width</option>
+                      </select>
+                      <input className="flex-1 min-w-0 border border-line focus:border-fg px-2.5 py-1 text-xs outline-none"
                         value={img.alt} placeholder="Alt text / caption for accessibility"
                         onChange={(e) => updateImageAlt(si, ii, e.target.value)} />
                       <button type="button" onClick={() => removeImage(si, ii)} aria-label="Remove image"

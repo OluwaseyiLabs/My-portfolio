@@ -14,6 +14,13 @@ export interface ProjectImage {
   created_at?: string
 }
 
+export interface Showreel {
+  enabled: boolean
+  urls: string[]
+  /** id of a backdrop from REEL_BACKGROUNDS */
+  background?: string
+}
+
 export interface PortfolioProject {
   id: string
   title: string
@@ -37,6 +44,10 @@ export interface PortfolioProject {
   video_url?: string | null
   video_storage_path?: string | null
   video_is_cover?: boolean | null
+  /** Card preview animation built from the project's images (migration 011) */
+  showreel?: Showreel | null
+  /** images used inside the case-study sections (loaded with the project list) */
+  section_image_urls?: string[]
   images?: ProjectImage[]
 }
 
@@ -95,10 +106,14 @@ export interface SkillFormData {
 }
 
 // ── Case study sections (public page /work/:slug) ─────────────────────────────
+export type ImageDevice = 'desktop' | 'mobile' | 'full'
+
 export interface SectionImage {
   url: string
   storage_path: string
   alt: string
+  /** desktop + mobile images of a section are shown side by side; 'full' (default) is full width */
+  device?: ImageDevice
 }
 
 export interface ProjectSection {
@@ -117,6 +132,7 @@ export interface DraftSectionImage {
   storagePath?: string
   file?: File
   alt: string
+  device?: ImageDevice
 }
 
 export interface DraftSection {

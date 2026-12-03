@@ -1,6 +1,7 @@
 import { useState, useEffect, useMemo, useCallback, Fragment } from 'react'
 import { useAuth, OWNER_EMAIL } from '../context/AuthContext'
 import type {
+  DraftSection,
   PortfolioProject,
   ProjectCategory,
   ProjectStatus,
@@ -10,10 +11,12 @@ import {
   deleteProjectPermanently,
   updateProjectStatus,
   fetchInquiries,
+  fetchProjectSections,
   markInquiriesRead,
   countOpenWorkflowErrors,
   type PortfolioInquiry,
 } from '../lib/supabase'
+import { reelUrlsFor } from '../lib/showreel'
 import ProjectEditorModal from './ProjectEditorModal'
 import ProjectPreviewModal from './ProjectPreviewModal'
 import SkillsManager from './SkillsManager'
@@ -47,6 +50,37 @@ export default function StudioDashboard() {
   const [editingProject, setEditingProject] = useState<PortfolioProject | null>(null)
   const [creatingCategory, setCreatingCategory] = useState<ProjectCategory | null>(null)
   const [previewingProject, setPreviewingProject] = useState<PortfolioProject | null>(null)
+  const [previewSections, setPreviewSections] = useState<DraftSection[] | null>(null)
+
+  // Saved projects preview with their real case-study sections
+  useEffect(() => {
+    if (!previewingProject) {
+      setPreviewSections(null)
+      return
+    }
+    let alive = true
+    fetchProjectSections(previewingProject.id).then((rows) => {
+      if (!alive) return
+      setPreviewSections(
+        rows.map((r) => ({
+          id: r.id,
+          heading: r.heading || '',
+          subheading: r.subheading || '',
+          body: r.body || '',
+          images: r.images.map((im) => ({
+            id: `${r.id}-${im.url}`,
+            previewUrl: im.url,
+            storagePath: im.storage_path,
+            alt: im.alt || '',
+            device: im.device || 'full',
+          })),
+        })),
+      )
+    })
+    return () => {
+      alive = false
+    }
+  }, [previewingProject])
   const [deletingId, setDeletingId] = useState<string | null>(null)
   const [actionLoading, setActionLoading] = useState(false)
 
@@ -782,7 +816,7 @@ export default function StudioDashboard() {
       )}
 
       {/* ── Public Preview Modal ── */}
-      {previewingProject && (
+      {previewingProject && previewSections && (
         <ProjectPreviewModal
           project={previewingProject}
           images={(previewingProject.images || []).map((img) => ({
@@ -794,6 +828,9 @@ export default function StudioDashboard() {
             isPrimary: img.is_primary,
             sortOrder: img.sort_order,
           }))}
+          sections={previewSections}
+          reelUrls={reelUrlsFor({ ...previewingProject, section_image_urls: previewSections.flatMap((s) => s.images.map((i) => i.previewUrl)) })}
+          reelBackground={previewingProject.showreel?.background}
           onClose={() => setPreviewingProject(null)}
         />
       )}

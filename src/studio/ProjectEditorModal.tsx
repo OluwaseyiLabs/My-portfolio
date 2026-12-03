@@ -13,6 +13,7 @@ import {
   updateProjectWithImages,
   fetchProjectSections,
   saveProjectSections,
+  saveShowreel,
   uploadVideoFile,
   deleteStorageFile,
   MAX_VIDEO_BYTES,
@@ -25,6 +26,7 @@ import {
 } from '../lib/imageOptimization'
 import ProjectPreviewModal from './ProjectPreviewModal'
 import SectionsEditor from './SectionsEditor'
+import ShowreelEditor, { type ReelPoolItem } from './ShowreelEditor'
 
 const PLATFORM_OPTIONS = ['Web app', 'Mobile app', 'Website', 'E-commerce', 'Desktop app', 'Internal tool']
 const OTHER_PLATFORM = '__other__'
@@ -79,6 +81,12 @@ export default function ProjectEditorModal({
   const previousSectionPaths = useRef<string[]>([])
   const hadSections = useRef(false)
 
+  // Card preview animation. selectedIds null = automatic (all gallery images)
+  const [reelEnabled, setReelEnabled] = useState(initialProject?.showreel?.enabled ?? true)
+  const [reelIds, setReelIds] = useState<string[] | null>(null)
+  const [reelTouched, setReelTouched] = useState(false)
+  const [reelBg, setReelBg] = useState(initialProject?.showreel?.background || 'paper')
+
   // Load existing case-study sections when editing
   useEffect(() => {
     const id = initialProject?.id
@@ -88,20 +96,29 @@ export default function ProjectEditorModal({
       if (!alive) return
       hadSections.current = rows.length > 0
       previousSectionPaths.current = rows.flatMap((r) => r.images.map((im) => im.storage_path))
-      setSections(
-        rows.map((r) => ({
-          id: r.id,
-          heading: r.heading || '',
-          subheading: r.subheading || '',
-          body: r.body || '',
-          images: r.images.map((im) => ({
-            id: crypto.randomUUID(),
-            previewUrl: im.url,
-            storagePath: im.storage_path,
-            alt: im.alt || '',
-          })),
+      const drafts: DraftSection[] = rows.map((r) => ({
+        id: r.id,
+        heading: r.heading || '',
+        subheading: r.subheading || '',
+        body: r.body || '',
+        images: r.images.map((im) => ({
+          id: crypto.randomUUID(),
+          previewUrl: im.url,
+          storagePath: im.storage_path,
+          alt: im.alt || '',
+          device: im.device || 'full',
         })),
-      )
+      }))
+      setSections(drafts)
+      // Map the saved showreel URLs back to pickable images
+      const saved = initialProject?.showreel?.urls
+      if (saved && saved.length > 0) {
+        const known = [
+          ...(initialProject?.images ?? []).map((i) => ({ id: i.id, url: i.public_url })),
+          ...drafts.flatMap((d) => d.images.map((i) => ({ id: i.id, url: i.previewUrl }))),
+        ]
+        setReelIds(saved.map((u) => known.find((k) => k.url === u)?.id).filter((x): x is string => !!x))
+      }
       setSectionsLoading(false)
     })
     return () => {
@@ -130,6 +147,14 @@ export default function ProjectEditorModal({
   const [submitting, setSubmitting] = useState(false)
   const [submitError, setSubmitError] = useState<string | null>(null)
   const [showPreview, setShowPreview] = useState(false)
+
+  const reelPool: ReelPoolItem[] = [
+    ...images.map((i) => ({ id: i.id, url: i.previewUrl, ready: !i.file })),
+    ...sections.flatMap((s) => s.images.map((i) => ({ id: i.id, url: i.previewUrl, ready: true }))),
+  ]
+  const reelPreviewUrls = (reelIds ?? reelPool.map((i) => i.id))
+    .map((id) => reelPool.find((p) => p.id === id)?.url)
+    .filter((u): u is string => !!u)
   const [dragActive, setDragActive] = useState(false)
   const errorRef = useRef<HTMLDivElement>(null)
   const [slugStatus, setSlugStatus] = useState<'idle' | 'checking' | 'taken' | 'available'>('idle')
@@ -391,6 +416,15 @@ export default function ProjectEditorModal({
       videoSupported: Boolean(initialProject && 'video_url' in initialProject),
     }
 
+    /** Turn the picked images into saved URLs (new uploads get theirs from the section save) */
+    const resolveReel = (urlById: Map<string, string>) => {
+      const ids = reelIds ?? reelPool.filter((p) => p.ready).map((p) => p.id)
+      const urls = ids
+        .map((id) => urlById.get(id) ?? reelPool.find((p) => p.id === id)?.url ?? '')
+        .filter((u) => u && !u.startsWith('blob:'))
+      return { enabled: reelEnabled, urls, background: reelBg }
+    }
+
     let uploadedVideoPath = ''
     try {
       // Video: upload a new file, or keep / replace the link
@@ -418,16 +452,20 @@ export default function ProjectEditorModal({
           imagesToSave,
           existingImages
         )
+        let urlById = new Map<string, string>()
         if (sections.length > 0 || hadSections.current) {
-          await saveProjectSections(initialProject.id, sections, previousSectionPaths.current)
+          urlById = await saveProjectSections(initialProject.id, sections, previousSectionPaths.current)
         }
+        if (reelTouched) await saveShowreel(initialProject.id, resolveReel(urlById))
         const oldVideoPath = initialProject.video_storage_path
         if (oldVideoPath && oldVideoPath !== finalVideoPath) await deleteStorageFile(oldVideoPath)
       } else {
         const created = await createProjectWithImages(formData, imagesToSave)
+        let urlById = new Map<string, string>()
         if (sections.length > 0) {
-          await saveProjectSections(created.id, sections, [])
+          urlById = await saveProjectSections(created.id, sections, [])
         }
+        if (reelTouched) await saveShowreel(created.id, resolveReel(urlById))
       }
 
       onSaved()
@@ -750,6 +788,23 @@ export default function ProjectEditorModal({
               </>
             )}
 
+            <ShowreelEditor
+              pool={reelPool}
+              enabled={reelEnabled}
+              selectedIds={reelIds}
+              alt={title}
+              background={reelBg}
+              onBackgroundChange={(id) => {
+                setReelBg(id)
+                setReelTouched(true)
+              }}
+              onChange={(en, ids) => {
+                setReelEnabled(en)
+                setReelIds(ids)
+                setReelTouched(true)
+              }}
+            />
+
             {/* Sort Order & Featured */}
             <div className="flex flex-wrap items-center gap-6 pt-2 border-t border-line">
               <div className="flex items-center gap-2">
@@ -1048,6 +1103,7 @@ export default function ProjectEditorModal({
       {showPreview && (
         <ProjectPreviewModal
           project={{
+            id: initialProject?.id || 'preview',
             title,
             slug,
             category,
@@ -1057,8 +1113,19 @@ export default function ProjectEditorModal({
             project_url: projectUrl,
             technologies: toolsInput.split(',').map((t) => t.trim()).filter(Boolean),
             featured,
+            status: initialProject?.status || 'DRAFT',
+            sort_order: Number(sortOrder) || 0,
+            year,
+            role,
+            platform,
+            tools: toolsInput.split(',').map((t) => t.trim()).filter(Boolean),
+            video_url: videoPreview || null,
+            video_is_cover: Boolean(videoPreview) && videoIsCover,
           }}
           images={images}
+          sections={sections}
+          reelUrls={reelEnabled ? reelPreviewUrls : []}
+          reelBackground={reelBg}
           onClose={() => setShowPreview(false)}
         />
       )}

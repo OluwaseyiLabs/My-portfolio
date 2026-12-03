@@ -18,8 +18,13 @@ export function safeUrl(raw: string | null | undefined, fallback = ''): string {
   }
 }
 
-/** For <img>/<video> sources: web addresses and same-site paths only. */
+/**
+ * For <img>/<video> sources: web addresses and same-site paths only. `blob:` addresses are also fine:
+ * the browser creates them itself for files just picked in Studio (they can't be typed in from the CMS).
+ */
 export function safeMediaUrl(raw: string | null | undefined): string {
+  const direct = String(raw ?? '').trim()
+  if (/^blob:/i.test(direct)) return direct
   const url = safeUrl(raw)
   return /^(https?:\/\/|\/)/i.test(url) ? url : ''
 }
